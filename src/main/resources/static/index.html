@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeatherAPI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; padding: 2rem; }
+        h1 { text-align: center; margin-bottom: 2rem; font-size: 1.8rem; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .card { background: #fff; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .card h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #16213e; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem; }
+        .card .method { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #fff; margin-right: 6px; }
+        .get { background: #22c55e; }
+        .delete { background: #ef4444; }
+        .row { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; }
+        input, select { padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; outline: none; }
+        input:focus, select:focus { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,0.2); }
+        button { padding: 0.5rem 1.2rem; border: none; border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer; color: #fff; background: #6366f1; transition: background 0.2s; }
+        button:hover { background: #4f46e5; }
+        button.danger { background: #ef4444; }
+        button.danger:hover { background: #dc2626; }
+        .output { margin-top: 1rem; background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 0.82rem; max-height: 350px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; display: none; }
+        .output.visible { display: block; }
+        .status { font-size: 0.8rem; margin-top: 0.5rem; font-weight: 600; }
+        .status.ok { color: #22c55e; }
+        .status.err { color: #ef4444; }
+        .endpoint { font-family: monospace; font-size: 0.85rem; color: #64748b; margin-bottom: 0.75rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WeatherAPI Tester</h1>
+
+        <div class="card">
+            <h2><span class="method get">GET</span> Default Weather</h2>
+            <p class="endpoint">/api/weather</p>
+            <button onclick="fetchWeather()">Fetch Weather</button>
+            <div class="status" id="status-weather"></div>
+            <div class="output" id="output-weather"></div>
+        </div>
+
+        <div class="card">
+            <h2><span class="method get">GET</span> Weather by City</h2>
+            <p class="endpoint">/api/weather/city/{city}</p>
+            <div class="row">
+                <input type="text" id="city-input" placeholder="Enter city (e.g. Mumbai)">
+                <button onclick="fetchCityWeather()">Fetch</button>
+            </div>
+            <div class="status" id="status-city"></div>
+            <div class="output" id="output-city"></div>
+        </div>
+
+        <div class="card">
+            <h2><span class="method get">GET</span> Weather by Condition</h2>
+            <p class="endpoint">/api/weather/condition/{condition}</p>
+            <div class="row">
+                <select id="condition-select">
+                    <option value="RAINY">RAINY</option>
+                    <option value="SUNNY">SUNNY</option>
+                    <option value="WINDY">WINDY</option>
+                    <option value="HUMID">HUMID</option>
+                </select>
+                <button onclick="fetchByCondition()">Fetch</button>
+            </div>
+            <div class="status" id="status-condition"></div>
+            <div class="output" id="output-condition"></div>
+        </div>
+
+        <div class="card">
+            <h2><span class="method get">GET</span> Weather History</h2>
+            <p class="endpoint">/api/history/{city}</p>
+            <div class="row">
+                <input type="text" id="history-city" placeholder="Enter city (e.g. Pune)">
+                <button onclick="fetchHistory()">Fetch History</button>
+            </div>
+            <div class="status" id="status-history"></div>
+            <div class="output" id="output-history"></div>
+        </div>
+
+        <div class="card">
+            <h2><span class="method delete">DELETE</span> Clear History</h2>
+            <p class="endpoint">/api/history/{city}</p>
+            <div class="row">
+                <input type="text" id="delete-city" placeholder="Enter city to delete">
+                <button class="danger" onclick="deleteHistory()">Delete</button>
+            </div>
+            <div class="status" id="status-delete"></div>
+            <div class="output" id="output-delete"></div>
+        </div>
+    </div>
+
+    <script>
+        const BASE = '';
+
+        async function request(url, method = 'GET') {
+            const res = await fetch(BASE + url, { method });
+            const status = res.status;
+            let data;
+            const contentType = res.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                data = await res.json();
+            } else {
+                data = await res.text();
+            }
+            return { status, data };
+        }
+
+        function showResult(id, status, data) {
+            const outputEl = document.getElementById('output-' + id);
+            const statusEl = document.getElementById('status-' + id);
+            const isOk = status >= 200 && status < 300;
+            statusEl.textContent = `HTTP ${status} ${isOk ? 'OK' : 'Error'}`;
+            statusEl.className = 'status ' + (isOk ? 'ok' : 'err');
+            outputEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+            outputEl.classList.add('visible');
+        }
+
+        async function fetchWeather() {
+            document.getElementById('status-weather').textContent = 'Loading...';
+            try {
+                const { status, data } = await request('/api/weather');
+                showResult('weather', status, data);
+            } catch (e) {
+                showResult('weather', 0, e.message);
+            }
+        }
+
+        async function fetchCityWeather() {
+            const city = document.getElementById('city-input').value.trim();
+            if (!city) return alert('Enter a city name');
+            document.getElementById('status-city').textContent = 'Loading...';
+            try {
+                const { status, data } = await request('/api/weather/city/' + encodeURIComponent(city));
+                showResult('city', status, data);
+            } catch (e) {
+                showResult('city', 0, e.message);
+            }
+        }
+
+        async function fetchByCondition() {
+            const condition = document.getElementById('condition-select').value;
+            document.getElementById('status-condition').textContent = 'Loading...';
+            try {
+                const { status, data } = await request('/api/weather/condition/' + condition);
+                showResult('condition', status, data);
+            } catch (e) {
+                showResult('condition', 0, e.message);
+            }
+        }
+
+        async function fetchHistory() {
+            const city = document.getElementById('history-city').value.trim();
+            if (!city) return alert('Enter a city name');
+            document.getElementById('status-history').textContent = 'Loading...';
+            try {
+                const { status, data } = await request('/api/history/' + encodeURIComponent(city));
+                showResult('history', status, data);
+            } catch (e) {
+                showResult('history', 0, e.message);
+            }
+        }
+
+        async function deleteHistory() {
+            const city = document.getElementById('delete-city').value.trim();
+            if (!city) return alert('Enter a city name');
+            if (!confirm('Delete all weather history for "' + city + '"?')) return;
+            document.getElementById('status-delete').textContent = 'Deleting...';
+            try {
+                const { status, data } = await request('/api/history/' + encodeURIComponent(city), 'DELETE');
+                showResult('delete', status, data || 'Deleted successfully');
+            } catch (e) {
+                showResult('delete', 0, e.message);
+            }
+        }
+    </script>
+</body>
+</html>
